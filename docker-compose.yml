@@ -1,0 +1,49 @@
+x-app: &app
+  image: scitrace-app
+  pull_policy: never
+  restart: unless-stopped
+  environment:
+    DATABASE_URL: postgresql+psycopg://scitrace:${POSTGRES_PASSWORD:?set it in .env}@db:5432/scitrace
+    REDIS_URL: redis://redis:6379/0
+    ARTIFACT_ROOT: /data
+    ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
+  volumes: [artifacts:/data]
+  depends_on:
+    migrate: {condition: service_completed_successfully}
+    redis: {condition: service_healthy}
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment: {POSTGRES_USER: scitrace, POSTGRES_DB: scitrace, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: {test: [CMD, pg_isready, -U, scitrace], interval: 5s, retries: 20}
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes: [redisdata:/data]
+    healthcheck: {test: [CMD, redis-cli, ping], interval: 5s, retries: 20}
+  migrate:
+    <<: *app
+    build: .
+    pull_policy: build
+    restart: "no"
+    command: alembic upgrade head
+    depends_on:
+      db: {condition: service_healthy}
+  api:
+    <<: *app
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://localhost:8000/health/ready')"]
+      interval: 10s
+      retries: 12
+  worker: {<<: *app, command: python -m backend.app.worker}
+  scheduler: {<<: *app, command: python -m backend.app.scheduler}
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    ports: ["127.0.0.1:8080:80"]
+    depends_on:
+      api: {condition: service_healthy}
+volumes: {pgdata: {}, redisdata: {}, artifacts: {}}

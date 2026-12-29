@@ -1,0 +1,8 @@
+{   
+    "dataset_path": "data/raw/sms_spam.txt",
+    "clean_text": true,
+    "remove_duplicates": true,
+    "lowercase": true,
+    "remove_punctuation": true,
+    "remove_stopwords": false
+}

@@ -1,0 +1,6 @@
+-r requirements.txt
+# Only for the old command-line charts in visualization/; not part of the deployed app.
+matplotlib==3.11.2
+pytest==9.2.0
+httpx==0.29.0
+playwright==1.63.0
